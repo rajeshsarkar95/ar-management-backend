@@ -39,12 +39,12 @@ exports.list = asyncHandler(async (req, res) => {
   const filter = { isDeleted: false };
   if (q.q) {
     const rx = new RegExp(escapeRegex(q.q), "i");
-    filter.$or = [{ fullName: rx }, { applicationId: rx }];
+    filter.$or = [{ fullName:rx},{applicationId:rx}];
   }
   if (q.status) filter.status = q.status;
   if (q.course) filter.course = q.course;
   if (q.session) filter.session = q.session;
-  if (q.from || q.to) {
+  if (q.from || q.to){
     if (q.from && q.to && q.from > q.to) throw new HttpError(400, "`from` must be on or before `to`");
     filter.applicationDate = {};
     if (q.from) filter.applicationDate.$gte = new Date(`${q.from}T00:00:00.000${TZ}`);
