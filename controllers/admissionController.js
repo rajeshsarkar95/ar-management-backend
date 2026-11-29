@@ -22,13 +22,13 @@ class HttpError extends Error {
 
 function parse(schema, data) {
   const r = schema.safeParse(data);
-  if (!r.success) throw new HttpError(400, "Validation failed", formatZodError(r.error));
+  if (!r.success) throw new HttpError(400,"Validation failed", formatZodError(r.error));
   return r.data;
 }
 
-async function findOr404(id) {
+async function findOr404(id){
   if (!ID_RE.test(id)) throw new HttpError(404, "Application not found");
-  const app = await Admission.findOne({ applicationId: id, isDeleted: false });
+  const app = await Admission.findOne({ applicationId: id, isDeleted:false});
   if (!app) throw new HttpError(404, "Application not found");
   return app;
 }
@@ -70,7 +70,7 @@ exports.list = asyncHandler(async (req, res) => {
 });
 
 /** "+05:30" -> minutes east of UTC */
-function tzMinutes(tz) {
+function tzMinutes(tz){
   const m = /^([+-])(\d{2}):?(\d{2})$/.exec(tz);
   return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
 }
@@ -92,11 +92,11 @@ exports.stats = asyncHandler(async (req, res) => {
     Admission.find({ ...match, applicationDate: { $gte: startUtc } }).select("applicationDate status").lean(),
   ]);
 
-  const byStatus = Object.fromEntries(C.STATUSES.map((s) => [s, 0]));
+  const byStatus = Object.fromEntries(C.STATUSES.map((s) => [s,0]));
   byStatusRows.forEach((r) => (byStatus[r._id] = r.n));
   const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
 
-  const monthly = Array.from({ length: monthsBack }, (_, i) => {
+  const monthly = Array.from({ length: monthsBack }, (_, i) =>{
     const d = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth() - (monthsBack - 1 - i), 1));
     return {
       month: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`,
@@ -125,7 +125,8 @@ exports.create = asyncHandler(async (req, res) => {
   const body = parse(admissionBodySchema, req.body);
   let doc;
   // The counter is atomic, but the unique index on applicationId is the real guarantee: on a collision, take the next ID.
-  for (let attempt = 0; !doc; attempt++) {
+
+  for (let attempt = 0; !doc; attempt++){
     try {
       doc = await Admission.create({
         ...body,
@@ -133,7 +134,7 @@ exports.create = asyncHandler(async (req, res) => {
         status: "pending",
         timeline: [{ kind: "submitted", title: "Application submitted", description: "Application received.", by: actor(req) }],
       });
-    } catch (e) {
+    } catch (e){
       // applicationId is the only unique field settable on create (_id is generated), so E11000 == ID collision.
       if (e.code !== 11000 || attempt >= 4) throw e;
     }
