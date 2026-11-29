@@ -27,7 +27,6 @@ const libraryRoutes    = require('./routes/libraryRoutes');
 const transportRoutes  = require('./routes/transportRoutes');
 const dashboardRoutes  = require('./routes/dashboardRoutes');
 
-// ── Admission module (new) ──────────────────────────────────────────────
 const admissionRoutes       = require('./routes/admissionRoutes');
 const admissionErrorHandler = require('./middleware/admissionErrorHandler');
 
@@ -35,8 +34,6 @@ const admissionErrorHandler = require('./middleware/admissionErrorHandler');
 const app = express();
 connectDB();
 
-// crossOriginResourcePolicy is relaxed so images from /uploads load on the
-// frontend, which runs on a different origin (localhost:3000 / vercel.app).
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
@@ -89,7 +86,7 @@ app.use(`${API}/sms`,smsRoutes);
 app.use(`${API}/timetable`,timetableRoutes);
 app.use(`${API}/library`,libraryRoutes);
 app.use(`${API}/transport`,transportRoutes);
-app.use(`${API}/admissions`,admissionRoutes,admissionErrorHandler); // new
+app.use(`${API}/admissions`,admissionRoutes,admissionErrorHandler); 
 
 app.use(notFound);
 app.use(errorHandler);

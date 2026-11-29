@@ -1,36 +1,46 @@
-const multer = require('multer');
-const path   = require('path');
-const fs     = require('fs');
-
-const dirs = ['uploads/photos', 'uploads/documents', 'uploads/attachments'];
-dirs.forEach(dir => { if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true }); });
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    let folder = 'uploads/documents';
-    if (file.fieldname === 'photo')folder = 'uploads/photos';
-    if (file.fieldname === 'attachment') folder = 'uploads/attachments';
-    cb(null, folder);
-  },
-  filename: (req, file, cb) => {
-    const ext  = path.extname(file.originalname).toLowerCase();
-    const name = `${file.fieldname}-${Date.now()}${ext}`;
-    cb(null, name);
-  },
-});
-
-const fileFilter = (req, file, cb) => {
-  const allowed = /jpeg|jpg|png|gif|pdf|doc|docx/;
-  const ext  = allowed.test(path.extname(file.originalname).toLowerCase());
-  const mime = allowed.test(file.mimetype);
-  if (ext && mime) cb(null, true);
-  else cb(new Error('Only images and documents are allowed!'), false);
-};
+import { randomBytes } from "crypto";
+import multer, { memoryStorage } from "multer";
+import { MAX_FILE_SIZE, ACCEPTED_IMAGE_TYPES, ACCEPTED_DOC_TYPES } from "../utils/admissionConstants";
+import { uploadBuffer } from "../utils/cloudinary";
 
 const upload = multer({
-  storage,
-  fileFilter,
-  limits: { fileSize: parseInt(process.env.MAX_FILE_SIZE) || 5 * 1024 * 1024 },
+  storage: memoryStorage(),
+  limits: { fileSize: MAX_FILE_SIZE, files: 1 },
+  fileFilter(req, file, cb) {
+    if (!/^APP-\d{4}-\d{4,}$/.test(req.params.id)) {
+      return cb(new Error("Invalid application ID"));
+    }
+    const allowed = req.params.key === "photo" ? ACCEPTED_IMAGE_TYPES : ACCEPTED_DOC_TYPES;
+    if (!allowed.includes(file.mimetype)) {
+      const err = new Error(`Unsupported file type. Allowed: ${allowed.map((t) => t.split("/")[1]).join(", ")}`);
+      err.code = "UNSUPPORTED_TYPE";
+      return cb(err);
+    }
+    cb(null, true);
+  },
 });
 
-module.exports = upload;
+const single = upload.single("file");
+export default (req, res, next) => {
+  single(req, res, async (err) => {
+    if (err) return next(err);
+    if (!req.file) return next();
+
+    try {
+      const result = await uploadBuffer(req.file.buffer, {
+        folder: `admissions/${req.params.id}`,
+        public_id: randomBytes(12).toString("hex"),
+        resource_type: "image",
+        type: "authenticated",
+        allowed_formats: req.params.key === "photo" ? ["jpg", "png", "webp"] : ["pdf", "jpg", "png", "webp"],
+      });
+
+      req.file.publicId = result.public_id;
+      req.file.format = result.format;
+      delete req.file.buffer;
+      next();
+    } catch (uploadErr) {
+      next(uploadErr);
+    }
+  });
+};

@@ -7,6 +7,7 @@ const { sendSMS } = require('../utils/smsService');
 exports.getFees = async (req,res)=>{
   try {                                         
     const {classId,status,studentId,session} = req.query;
+
     const filter = {};
     if (classId)   filter.class   = classId;
     if (status)    filter.status  = status;
@@ -152,6 +153,7 @@ exports.sendFeeReminders = async (req,res)=>{
     res.status(500).json({ success: false,message:err.message});
   }
 };
+
 exports.deleteFee = async (req, res) => {
   try {
     const fee = await Fee.findById(req.params.id);
