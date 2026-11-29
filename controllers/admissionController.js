@@ -5,6 +5,7 @@ const { nextApplicationId } = require("../models/Admission");
 const asyncHandler = require("../utils/asyncHandler");
 const C = require("../utils/admissionConstants");
 const { admissionBodySchema, statusBodySchema, listQuerySchema, formatZodError } = require("../utils/admissionValidation");
+const { getFileUrl, deleteFile } = require("../utils/cloudinary");
 
 const TZ = process.env.ADMISSION_TZ_OFFSET || "+05:30"; 
 const ID_RE = /^APP-\d{4}-\d{4,}$/;
@@ -144,6 +145,10 @@ exports.create = asyncHandler(async (req, res) => {
 exports.update = asyncHandler(async (req, res) => {
   const app = await findOr404(req.params.id);
   const body = parse(admissionBodySchema, req.body);
+  // Cloudinary files change only through the upload/delete endpoints, so a form edit can't erase publicId.
+  for (const key of C.UPLOAD_KEYS) {
+    if (app[key]?.publicId) delete body[key];
+  }
   app.set(body);
   app.timeline.push({ kind: "updated", title: "Application details updated", by: actor(req) });
   await app.save();
@@ -196,25 +201,45 @@ exports.restore = asyncHandler(async (req, res) => {
 /* POST /api/admissions/:id/documents/:key   multipart field "file" */
 exports.uploadDocument = asyncHandler(async (req, res) => {
   const { key } = req.params;
-  if (!C.UPLOAD_KEYS.includes(key)) throw new HttpError(400, `Unknown document "${key}". Allowed: ${C.UPLOAD_KEYS.join(", ")}`);
-  const app = await findOr404(req.params.id).catch((e) => {
-    if (req.file) fs.promises.unlink(req.file.path).catch(() => {});
-    throw e;
-  });
-  if (!req.file) throw new HttpError(400, 'No file received. Send it as multipart field "file".');
+  let app;
+  let old;
 
-  const old = app[key];
-  app[key] = {
-    name: req.file.originalname,
-    size: req.file.size,
-    type: req.file.mimetype,
-    url: `/uploads/admissions/${app.applicationId}/${req.file.filename}`,
-    dataUrl: key === "photo" ? old?.dataUrl : undefined,
-  };
-  app.timeline.push({ kind: "documents", title: `${key === "photo" ? "Photograph" : "Document"} uploaded`, description: req.file.originalname, by: actor(req) });
-  await app.save();
-  if (old?.url) removeFile(old.url);
+  try {
+    if (!C.UPLOAD_KEYS.includes(key)) throw new HttpError(400, `Unknown document "${key}". Allowed: ${C.UPLOAD_KEYS.join(", ")}`);
+    app = await findOr404(req.params.id);
+    if (!req.file) throw new HttpError(400, 'No file received. Send it as multipart field "file".');
+
+    old = app[key];
+    app[key] = {
+      name: req.file.originalname,
+      size: req.file.size,
+      type: req.file.mimetype,
+      url: `/api/admissions/${app.applicationId}/documents/${key}?v=${Date.now()}`,
+      publicId: req.file.publicId,
+      format: req.file.format,
+      dataUrl: key === "photo" ? old?.dataUrl : undefined,
+    };
+    app.timeline.push({ kind: "documents", title: `${key === "photo" ? "Photograph" : "Document"} uploaded`, description: req.file.originalname, by: actor(req) });
+    await app.save();
+  } catch (e) {
+    // The file is already on Cloudinary at this point, so remove it if anything fails.
+    if (req.file?.publicId) await removeFile(req.file);
+    throw e;
+  }
+
+  await removeFile(old);
   res.status(201).json({ success: true, message: "File uploaded", data: app });
+});
+
+/* GET /api/admissions/:id/documents/:key  (redirects to a temporary Cloudinary link) */
+exports.getDocument = asyncHandler(async (req, res) => {
+  const { key } = req.params;
+  if (!C.UPLOAD_KEYS.includes(key)) throw new HttpError(400, "Unknown document");
+  const app = await findOr404(req.params.id);
+  const file = app[key];
+  if (!file?.publicId) throw new HttpError(404, "File not found");
+  res.set("Cache-Control", "no-store");
+  res.redirect(getFileUrl(file.publicId, file.format));
 });
 
 /* DELETE /api/admissions/:id/documents/:key */
@@ -227,14 +252,23 @@ exports.deleteDocument = asyncHandler(async (req, res) => {
   const old = app[key];
   app[key] = null;
   await app.save();
-  if (old?.url) removeFile(old.url);
+  await removeFile(old);
   res.json({ success: true, message: "Document removed", data: app });
 });
 
-function removeFile(url) {
-  const rel = url.replace(/^\/?uploads\//, "");
-  const full = path.join(process.env.UPLOAD_DIR || path.join(__dirname, "..", "uploads"), rel);
-  if (full.includes(`${path.sep}admissions${path.sep}`)) fs.promises.unlink(full).catch(() => {});
+/* Removes a stored file: Cloudinary (new uploads) or local disk (old uploads). Never throws. */
+async function removeFile(file) {
+  try {
+    if (file?.publicId) {
+      await deleteFile(file.publicId);
+    } else if (file?.url?.startsWith("/uploads/")) {
+      const rel = file.url.replace(/^\/uploads\//, "");
+      const full = path.join(process.env.UPLOAD_DIR || path.join(__dirname, "..", "uploads"), rel);
+      if (full.includes(`${path.sep}admissions${path.sep}`)) await fs.promises.unlink(full);
+    }
+  } catch (e) {
+    console.error("File cleanup failed:", e.message);
+  }
 }
 
 exports.HttpError = HttpError;
