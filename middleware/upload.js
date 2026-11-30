@@ -1,10 +1,10 @@
-import { randomBytes } from "crypto";
-import multer, { memoryStorage } from "multer";
-import { MAX_FILE_SIZE, ACCEPTED_IMAGE_TYPES, ACCEPTED_DOC_TYPES } from "../utils/admissionConstants";
-import { uploadBuffer } from "../utils/cloudinary";
+const { randomBytes } = require("crypto");
+const multer = require("multer");
+const { MAX_FILE_SIZE, ACCEPTED_IMAGE_TYPES, ACCEPTED_DOC_TYPES } = require("../utils/admissionConstants");
+const { uploadBuffer } = require("../utils/cloudinary");
 
 const upload = multer({
-  storage: memoryStorage(),
+  storage: multer.memoryStorage(),
   limits: { fileSize: MAX_FILE_SIZE, files: 1 },
   fileFilter(req, file, cb) {
     if (!/^APP-\d{4}-\d{4,}$/.test(req.params.id)) {
@@ -21,7 +21,7 @@ const upload = multer({
 });
 
 const single = upload.single("file");
-export default (req, res, next) => {
+module.exports = (req, res, next) => {
   single(req, res, async (err) => {
     if (err) return next(err);
     if (!req.file) return next();
