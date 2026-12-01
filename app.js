@@ -58,7 +58,6 @@ app.use(
       if (allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
-
       return callback(new Error('CORS blocked: ' + origin));
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -71,11 +70,9 @@ app.use(
 app.use(
   morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev')
 );
-
 // Body parsers
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({limit:'10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-
 // Static uploads
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
@@ -119,9 +116,8 @@ app.use(errorHandler);
 // Server startup
 const PORT = process.env.PORT || 5000;
 
-const startServer = async () => {
+const startServer = async () =>{
   try {
-    // Connect MongoDB before starting Express
     await connectDB();
     console.log(' MongoDB Connected Successfully');
     app.listen(PORT, () => {
