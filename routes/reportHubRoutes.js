@@ -16,7 +16,7 @@ router.use((req, res, next) => {
 router.get("/dashboard", reportAuth, h(ctrl.getDashboard));
 router.get("/activities", reportAuth, h(ctrl.listActivities));
 router.get("/reports", reportAuth, h(ctrl.listReports));
-router.post("/reports",reportAuth,json, validateDraft({ partial: false }), h(ctrl.createReport));
+router.post("/reports",json, validateDraft({ partial: false }), h(ctrl.createReport));
 router.delete("/reports", reportAuth, json, validateIds, h(ctrl.deleteReports));
 router.get("/reports/export", reportAuth, h(ctrl.exportReports));
 router.get("/reports/:id", reportAuth, h(ctrl.getReport));

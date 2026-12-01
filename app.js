@@ -1,3 +1,4 @@
+
 require('express-async-errors');
 require('dotenv').config();
 
@@ -8,6 +9,7 @@ const morgan = require('morgan');
 const path = require('path');
 
 const connectDB = require('./config/db');
+
 const errorHandler = require('./middleware/errorHandler');
 const { notFound } = require('./middleware/notFound');
 const authRoutes = require('./routes/authRoutes');
@@ -30,36 +32,55 @@ const admissionErrorHandler = require('./middleware/admissionErrorHandler');
 const reportHubRoutes = require('./routes/reportHubRoutes');
 
 const app = express();
-connectDB();
 
-app.use(helmet({
-  crossOriginResourcePolicy: { policy: 'cross-origin' },
-}));
+// Security middleware
+app.use(
+  helmet({
+    crossOriginResourcePolicy: {
+      policy: 'cross-origin',
+    },
+  })
+);
 
+// CORS configuration
 const allowedOrigins = [
   'http://localhost:3000',
   'https://edu-manage-eta.vercel.app',
 ];
-app.use(cors({
-  origin: function (origin,callback){
-    if (!origin) return callback(null,true);
-    if (allowedOrigins.includes(origin)){
-      return callback(null,true);
-    }
-    return callback(new Error('CORS blocked:' + origin));
-  },
-  methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'],
-  allowedHeaders: ['Content-Type','Authorization'],
-  credentials: true,
-}));
 
-app.use(cors());
-app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined':'dev'));
-app.use(express.json({limit:'10mb'}));
-app.use(express.urlencoded({extended:true,limit:'10mb'}));
-app.use('/uploads',express.static(path.join(__dirname,'uploads')));
+app.use(
+  cors({
+    origin: function (origin, callback) {
+      // Allow requests without an Origin header (Postman, server-to-server)
+      if (!origin) {
+        return callback(null, true);
+      }
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
 
-app.get('/api/health',(req,res)=>{
+      return callback(new Error('CORS blocked: ' + origin));
+    },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
+  })
+);
+
+// Logging
+app.use(
+  morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev')
+);
+
+// Body parsers
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Static uploads
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// Health check
+app.get('/api/health', (req, res) => {
   res.json({
     status: 'OK',
     message: 'School Management API is running',
@@ -68,35 +89,53 @@ app.get('/api/health',(req,res)=>{
   });
 });
 
+// API routes
 const API = '/api/v1';
-app.use(`${API}/auth`,authRoutes);
-app.use(`${API}/dashboard`,dashboardRoutes);
-app.use(`${API}/students`,studentRoutes);
-app.use(`${API}/teachers`,teacherRoutes);
-app.use(`${API}/classes`,classRoutes);
-app.use(`${API}/subjects`,subjectRoutes);
-app.use(`${API}/attendance`,attendanceRoutes);
-app.use(`${API}/exams`,examRoutes);
-app.use(`${API}/results`,resultRoutes);
-app.use(`${API}/fees`,feeRoutes);
-app.use(`${API}/notices`,noticeRoutes);
-app.use(`${API}/sms`,smsRoutes);
-app.use(`${API}/timetable`,timetableRoutes);
-app.use(`${API}/library`,libraryRoutes);
-app.use(`${API}/transport`,transportRoutes);
-app.use(`${API}/admissions`,admissionRoutes,admissionErrorHandler);
-app.use(`${API}`,reportHubRoutes);
 
+app.use(`${API}/auth`, authRoutes);
+app.use(`${API}/dashboard`, dashboardRoutes);
+app.use(`${API}/students`, studentRoutes);
+app.use(`${API}/teachers`, teacherRoutes);
+app.use(`${API}/classes`, classRoutes);
+app.use(`${API}/subjects`, subjectRoutes);
+app.use(`${API}/attendance`, attendanceRoutes);
+app.use(`${API}/exams`, examRoutes);
+app.use(`${API}/results`, resultRoutes);
+app.use(`${API}/fees`, feeRoutes);
+app.use(`${API}/notices`, noticeRoutes);
+app.use(`${API}/sms`, smsRoutes);
+app.use(`${API}/timetable`, timetableRoutes);
+app.use(`${API}/library`, libraryRoutes);
+app.use(`${API}/transport`, transportRoutes);
+app.use(`${API}/admissions`, admissionRoutes, admissionErrorHandler);
+app.use(`${API}`, reportHubRoutes);
 
+// 404 handler
 app.use(notFound);
+
+// Global error handler
 app.use(errorHandler);
 
+// Server startup
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT,()=>{
-  console.log(`\n🚀 Server running on port ${PORT}`);
-  console.log(`📡 API Base: http://localhost:${PORT}/api/v1`);
-  console.log(`🌍 Environment: ${process.env.NODE_ENV}\n`);
-});
+const startServer = async () => {
+  try {
+    // Connect MongoDB before starting Express
+    await connectDB();
+    console.log(' MongoDB Connected Successfully');
+    app.listen(PORT, () => {
+      console.log('\ Server running on port ' + PORT);
+      console.log(' API Base: http://localhost:' + PORT + '/api/v1');
+      console.log(' Environment: ' + process.env.NODE_ENV + '\n');
+    });
+  } catch (error) {
+    console.error('\n Server startup failed!');
+    console.error('MongoDB Error:', error.message);
+    process.exit(1);
+  }
+};
+
+startServer();
 
 module.exports = app;
