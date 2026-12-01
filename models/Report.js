@@ -17,7 +17,9 @@ const reportSchema = new mongoose.Schema(
     sizeMb: { type: Number, default: 0, min: 0 },
     traffic: { type: Map, of: mongoose.Schema.Types.Mixed, default: {} },
   },
-  { versionKey: false }
+  { versionKey: false}
+  
 );
+
 
 module.exports = mongoose.models.Report || mongoose.model("Report", reportSchema);
