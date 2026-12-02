@@ -9,7 +9,6 @@ const FEE_TYPES = Fee.schema.path('feeType').enumValues;
 exports.getFees = async (req,res)=>{
   try {                                         
     const {classId,status,studentId,session} = req.query;
-
     const filter = {};
     if (classId)   filter.class   = classId;
     if (status)    filter.status  = status;
@@ -24,6 +23,7 @@ exports.getFees = async (req,res)=>{
     res.status(500).json({success:false,message:err.message});
   }
 };
+
 exports.getFee = async (req,res)=>{
   try {                                         
     const fee = await Fee.findById(req.params.id)
@@ -34,6 +34,8 @@ exports.getFee = async (req,res)=>{
     res.status(500).json({success:false,message: err.message});
   }
 };
+
+
 exports.createFee = async (req,res)=>{
   try {
     const {
@@ -230,7 +232,6 @@ exports.updateFee = async (req, res) => {
         message: 'Paid amount cannot be edited. Record a payment instead.',
       });
     }
-
     const {
       student,
       class:className,
@@ -283,13 +284,14 @@ exports.updateFee = async (req, res) => {
   }
 };
 
+
 exports.deleteFee = async (req, res) => {
   try {
     const fee = await Fee.findById(req.params.id);
     if (!fee) return res.status(404).json({ success: false, message: 'Fee record not found.' });
     const payments = Array.isArray(fee.payments) ? fee.payments : [];
-    if (fee.paidAmount > 0 || payments.length > 0) {
-      const recordedAmount = fee.paidAmount || payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    if (fee.paidAmount > 0 || payments.length > 0){
+      const recordedAmount = fee.paidAmount || payments.reduce((sum, payment) => sum + Number(payment.amount || 0),0);
       return res.status(400).json({
         success: false,
         message: `Cannot delete fee record with recorded payments of ₹${recordedAmount}. Payment history must be retained.`

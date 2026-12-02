@@ -17,7 +17,6 @@ exports.getStats = async (req,res)=>{
     Student.countDocuments({status:'active'}),
     Teacher.countDocuments({status:'active'}),
     Class.countDocuments({isActive:true}),
-    
     Fee.aggregate([{
       $group:{
         _id:null,
@@ -26,8 +25,6 @@ exports.getStats = async (req,res)=>{
         pendingCount:{$sum:{$cond:[{$in:['$status',['pending','partial','overdue']]},1,0]}},
       }
     }]),
-
-
     Notice.countDocuments({isPublished:true}),
     SmsLog.countDocuments({status:'sent',sentAt:{$gte:today}}),
     Attendance.findOne({ date: { $gte: today}}).sort({createdAt:-1}),
@@ -41,7 +38,6 @@ exports.getStats = async (req,res)=>{
     presentToday = attendanceToday.records.filter(r => r.status === 'present').length;
     absentToday  = attendanceToday.records.filter(r => r.status === 'absent').length;
   }
-
   const feeData = feeStats[0] || {totalAmount:0,paidAmount:0,pendingCount:0};
   res.json({
     success:true,
