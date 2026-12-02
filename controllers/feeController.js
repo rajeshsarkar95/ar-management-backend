@@ -4,6 +4,8 @@ const Class   = require('../models/Class');
 const SmsLog  = require('../models/SmsLog');
 
 const { sendSMS } = require('../utils/smsService');
+const FEE_TYPES = Fee.schema.path('feeType').enumValues;
+
 exports.getFees = async (req,res)=>{
   try {                                         
     const {classId,status,studentId,session} = req.query;
@@ -34,7 +36,40 @@ exports.getFee = async (req,res)=>{
 };
 exports.createFee = async (req,res)=>{
   try {
-    const {student,class:className,session,totalAmount,paidAmount,status,dueDate} = req.body;
+    const {
+      student,
+      class:className,
+      session,
+      feeType,
+      totalAmount,
+      paidAmount = 0,
+      discountAmount = 0,
+      fineAmount = 0,
+      dueDate,
+    } = req.body ?? {};
+    if (
+      typeof student !== 'string' || !student.trim() ||
+      typeof className !== 'string' || !className.trim() ||
+      typeof session !== 'string' || !session.trim() ||
+      (feeType !== undefined && !FEE_TYPES.includes(feeType)) ||
+      !dueDate || Number.isNaN(new Date(dueDate).getTime())
+    ) {
+      return res.status(400).json({ success: false, message: 'Invalid fee record details.' });
+    }
+    const amount = Number(totalAmount);
+    const paid = Number(paidAmount);
+    const discount = Number(discountAmount);
+    const fine = Number(fineAmount);
+    const balanceDue = amount - discount + fine;
+    if (
+      !Number.isFinite(amount) || amount <= 0 ||
+      !Number.isFinite(paid) || paid < 0 ||
+      !Number.isFinite(discount) || discount < 0 ||
+      !Number.isFinite(fine) || fine < 0 ||
+      paid > balanceDue
+    ) {
+      return res.status(400).json({ success: false, message: 'Invalid fee amounts.' });
+    }
     let studentDoc;
     if (student.match(/^[0-9a-fA-F]{24}$/)){
       studentDoc = await Student.findById(student);
@@ -78,12 +113,23 @@ exports.createFee = async (req,res)=>{
     const fee = await Fee.create({
       student:studentDoc._id,
       class:classDoc._id,
-      session,
-      totalAmount,
-      paidAmount:paidAmount ?? 0,
-      status:status ?? 'pending',
+      session: session.trim(),
+      feeType: feeType || 'tuition',
+      totalAmount:amount,
+      paidAmount:paid,
+      discountAmount:discount,
+      fineAmount:fine,
       dueDate,
+      payments: paid > 0
+        ? [{
+            amount: paid,
+            method: 'cash',
+            remarks: 'Initial payment at fee creation',
+            ...(req.user?._id ? { collectedBy: req.user._id } : {}),
+          }]
+        : [],
     });
+    await fee.populate('student class');
     res.status(201).json({success:true,message:'Fee record created',data:fee});
   } catch (err){
     res.status(500).json({success:false,message:err.message});
@@ -91,10 +137,29 @@ exports.createFee = async (req,res)=>{
 };
 exports.recordPayment = async (req,res)=>{
   try {                                        
-    const {amount,method,receiptNo,remarks} = req.body;
-    const fee = await Fee.findById(req.params.id).populate('student', 'name guardian');
+    const {method = 'cash',receiptNo,remarks} = req.body ?? {};
+    const amount = Number(req.body?.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ success: false, message: 'Payment amount must be greater than zero.' });
+    }
+    const paymentMethods = Fee.schema.path('payments').schema.path('method').enumValues;
+    if (!paymentMethods.includes(method)) {
+      return res.status(400).json({ success: false, message: 'Invalid payment method.' });
+    }
+    const fee = await Fee.findById(req.params.id)
+      .populate('student', 'name guardian')
+      .populate('class', 'name section');
     if (!fee) return res.status(404).json({success:false,message:'Fee record not found.'});
-    fee.payments.push({amount,method,receiptNo,remarks,collectedBy:req.user.id});
+    if (amount > fee.balanceDue) {
+      return res.status(400).json({
+        success: false,
+        message: `Payment exceeds the balance due of ₹${fee.balanceDue}.`,
+      });
+    }
+    const payment = { amount, method, receiptNo, remarks };
+    const collectorId = req.user?._id || req.user?.id;
+    if (collectorId) payment.collectedBy = collectorId;
+    fee.payments.push(payment);
     fee.paidAmount += amount;
     await fee.save();
     await Student.findByIdAndUpdate(fee.student._id,{feeStatus:fee.status});
@@ -154,15 +219,80 @@ exports.sendFeeReminders = async (req,res)=>{
   }
 };
 
+exports.updateFee = async (req, res) => {
+  try {
+    const fee = await Fee.findById(req.params.id);
+    if (!fee) return res.status(404).json({ success: false, message: 'Fee record not found.' });
+    const body = req.body ?? {};
+    if (Object.prototype.hasOwnProperty.call(body, 'paidAmount')) {
+      return res.status(400).json({
+        success: false,
+        message: 'Paid amount cannot be edited. Record a payment instead.',
+      });
+    }
+
+    const {
+      student,
+      class:className,
+      session,
+      feeType,
+      totalAmount,
+      discountAmount = 0,
+      fineAmount = 0,
+      dueDate,
+    } = body;
+    const amount = Number(totalAmount);
+    const discount = Number(discountAmount);
+    const fine = Number(fineAmount);
+    const balanceDue = amount - discount + fine;
+    if (
+      typeof student !== 'string' || !student.trim() ||
+      typeof className !== 'string' || !className.trim() ||
+      typeof session !== 'string' || !session.trim() ||
+      typeof feeType !== 'string' || !FEE_TYPES.includes(feeType) ||
+      !Number.isFinite(amount) || amount <= 0 ||
+      !Number.isFinite(discount) || discount < 0 ||
+      !Number.isFinite(fine) || fine < 0 ||
+      !dueDate || Number.isNaN(new Date(dueDate).getTime())
+    ) {
+      return res.status(400).json({ success: false, message: 'Invalid fee record details.' });
+    }
+    if (Number(fee.paidAmount) > balanceDue) {
+      return res.status(400).json({
+        success: false,
+        message: 'The updated balance cannot be less than payments already recorded.',
+      });
+    }
+
+    fee.set({
+      student,
+      class: className,
+      session: session.trim(),
+      feeType,
+      totalAmount: amount,
+      discountAmount: discount,
+      fineAmount: fine,
+      dueDate,
+    });
+    await fee.save();
+    await fee.populate('student', 'name rollNumber guardian');
+    await fee.populate('class', 'name section');
+    res.json({ success: true, data: fee });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 exports.deleteFee = async (req, res) => {
   try {
     const fee = await Fee.findById(req.params.id);
     if (!fee) return res.status(404).json({ success: false, message: 'Fee record not found.' });
-    const force = req.query.force === 'true';  
-    if (!force && fee.paidAmount > 0) {
+    const payments = Array.isArray(fee.payments) ? fee.payments : [];
+    if (fee.paidAmount > 0 || payments.length > 0) {
+      const recordedAmount = fee.paidAmount || payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
       return res.status(400).json({
         success: false,
-        message: `Cannot delete fee record with recorded payments of ₹${fee.paidAmount}. Use ?force=true to override.`
+        message: `Cannot delete fee record with recorded payments of ₹${recordedAmount}. Payment history must be retained.`
       });
     }
     await Fee.findByIdAndDelete(req.params.id);
