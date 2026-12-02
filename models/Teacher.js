@@ -53,6 +53,10 @@ const teacherSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    department: {
+      type: String,
+      trim: true,
+    },
     classes: [
       {
         type: String,

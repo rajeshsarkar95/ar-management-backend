@@ -10,7 +10,11 @@ exports.getTimetable = async (req,res)=>{
 };
 
 exports.getAllTimetables = async (req,res)=>{
-  const tts = await Timetable.find().populate('class','name section').sort({createdAt:-1});
+  const tts = await Timetable.find()
+    .populate('class','name section')
+    .populate('schedule.periods.subject','name code')
+    .populate('schedule.periods.teacher','name subject')
+    .sort({createdAt:-1});
   res.json({success:true,count:tts.length,data:tts});
 };
 exports.createTimetable = async (req,res)=>{
