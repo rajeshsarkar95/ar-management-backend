@@ -11,7 +11,7 @@ const noStore = (req, res, next) => {
   next();
 };
 const guard = [noStore, protect, reportAuth];
-router.get("/dashboard", guard, h(ctrl.getDashboard));
+router.get("/reports/dashboard", guard, h(ctrl.getDashboard));
 router.get("/activities", guard, h(ctrl.listActivities));
 router.get("/reports", guard, h(ctrl.listReports));
 router.post("/reports", guard, json, validateDraft({ partial: false }), h(ctrl.createReport));

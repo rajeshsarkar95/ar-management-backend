@@ -4,7 +4,7 @@ const CATEGORIES = [
   "Financial Reports",
   "Performance Reports",
 ];
-const STATUSES = ["Published", "Draft", "Archived", "Pending Review"];
+const STATUSES = ["Published", "Draft", "Pending Review", "Archived", "Rejected"];
 const ACTIVITY_TYPES = ["created", "updated", "published", "approved", "deleted", "downloaded"];
 
 function today() {
