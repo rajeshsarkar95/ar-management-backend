@@ -8,8 +8,16 @@ const resultSchema = new mongoose.Schema({
   session: { type: String, default: '2024-25' },
 
   // ── Marks ─────────────────────────────────────────────────
-  marksObtained: { type: Number, required: true, min: 0 },
-  totalMarks:    { type: Number, required: true },
+  marksObtained: {
+    type: Number,
+    required: true,
+    min: 0,
+    validate: {
+      validator(value) { return value <= this.totalMarks; },
+      message: 'Marks obtained cannot exceed total marks.',
+    },
+  },
+  totalMarks:    { type: Number, required: true, min: 1 },
   theoryMarks:   { type: Number },
   practicalMarks:{ type: Number },
 

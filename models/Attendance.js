@@ -7,7 +7,7 @@ const attendanceSchema = new mongoose.Schema({
   session: { type: String, default: '2024-25' },
 
   // Marked by which teacher
-  markedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Teacher' },
+  markedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   markedAt: { type: Date, default: Date.now },
 
   // Array of student attendance records

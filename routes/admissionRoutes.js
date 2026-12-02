@@ -1,9 +1,11 @@
 const express = require("express");
 const ctrl = require("../controllers/admissionController");
 const uploadSingle = require("../middleware/admissionUpload");
+const { protect } = require("../middleware/auth");
 
 const router = express.Router();
 
+router.use(protect);
 
 router.get("/stats", ctrl.stats); 
 router.route("/").get(ctrl.list).post(ctrl.create);

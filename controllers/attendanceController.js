@@ -22,9 +22,10 @@ exports.markAttendance = async (req,res)=>{
   const absentRecords = records.filter(r => r.status === 'absent');
   if (absentRecords.length > 0){
     const absentStudents = await Student.find({
-      _id: {$in:absentRecords.map(r => r.studentId)},
+      _id: {$in:absentRecords.map(r => r.student)},
     }).select('name guardian rollNumber');
     for (const student of absentStudents){
+      if (!student.guardian?.phone) continue;
       const msg = `Dear Parent, your ward ${student.name}(Roll: ${student.rollNumber}) was ABSENT today (${new Date(date).toLocaleDateString('en-IN')}). Please contact school for details.`;
       try {
         const result = await sendSMS(student.guardian.phone,msg);

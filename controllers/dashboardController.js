@@ -23,7 +23,7 @@ exports.getStats = async (req,res)=>{
         _id:null,
         totalAmount:{$sum:'$totalAmount'},
         paidAmount:{$sum:'$paidAmount'},
-        pendingCount:{$sum:{$cond:[{$in:['$status',['pending','overdue']]},1,0]}},
+        pendingCount:{$sum:{$cond:[{$in:['$status',['pending','partial','overdue']]},1,0]}},
       }
     }]),
 
@@ -32,7 +32,7 @@ exports.getStats = async (req,res)=>{
     SmsLog.countDocuments({status:'sent',sentAt:{$gte:today}}),
     Attendance.findOne({ date: { $gte: today}}).sort({createdAt:-1}),
     Exam.find({status:'upcoming',examDate:{$gte:new Date()}})
-      .populate('class subject').sort({examDate:1}).limit(5),
+      .sort({examDate:1}).limit(5),
   ]);
 
   let presentToday = 0, absentToday = 0;

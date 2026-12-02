@@ -1,4 +1,4 @@
-const Timetable = require('../models/Transport');
+const Timetable = require('../models/Timetable');
 
 exports.getTimetable = async (req,res)=>{
   const {classId} = req.params;
@@ -48,13 +48,38 @@ exports.getBook = async (req,res)=>{
 };
 
 exports.createBook = async (req,res)=>{
-  const book = await Book.create(req.body);
+  const totalCopies = Number(req.body.totalCopies ?? 1);
+  const availableCopies = Number(req.body.availableCopies ?? totalCopies);
+  if (
+    !Number.isInteger(totalCopies) || totalCopies < 1 ||
+    !Number.isInteger(availableCopies) || availableCopies < 0 ||
+    availableCopies > totalCopies
+  ) {
+    return res.status(400).json({ success: false, message: 'Book copy counts are invalid.' });
+  }
+  const book = await Book.create({ ...req.body, totalCopies, availableCopies });
   res.status(201).json({success:true,data:book});
 };
 
 exports.updateBook = async (req,res)=>{
-  const book = await Book.findByIdAndUpdate(req.params.id,req.body,{new:true});
+  const book = await Book.findById(req.params.id);
   if (!book) return res.status(404).json({success: false,message:'Book not found.'});
+  const totalCopies = req.body.totalCopies === undefined
+    ? book.totalCopies
+    : Number(req.body.totalCopies);
+  const issuedCopies = Math.max(0, book.totalCopies - book.availableCopies);
+  if (!Number.isInteger(totalCopies) || totalCopies < Math.max(1, issuedCopies)) {
+    return res.status(400).json({
+      success: false,
+      message: `Total copies cannot be lower than the ${issuedCopies} copies currently issued.`,
+    });
+  }
+  for (const field of ['title', 'author', 'isbn', 'category', 'publisher', 'publishYear', 'edition', 'language', 'pages', 'price', 'shelfNumber', 'description']) {
+    if (req.body[field] !== undefined) book[field] = req.body[field];
+  }
+  book.totalCopies = totalCopies;
+  book.availableCopies = totalCopies - issuedCopies;
+  await book.save();
   res.json({ success:true,data:book});
 };
 

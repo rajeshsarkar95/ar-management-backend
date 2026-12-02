@@ -5,7 +5,15 @@ const { getPagination } = require('../utils/helpers');
 
 // POST /api/v1/sms/send  — Manual SMS
 exports.sendManualSMS = async (req, res) => {
-  const { message, recipientType, targetClass, phones } = req.body;
+  const { message, recipientType, targetClass, phones } = req.body ?? {};
+  if (
+    typeof message !== 'string' || !message.trim() ||
+    !['all', 'class', 'parent'].includes(recipientType) ||
+    (recipientType === 'class' && !targetClass) ||
+    (recipientType === 'parent' && (!Array.isArray(phones) || phones.length === 0))
+  ) {
+    return res.status(400).json({ success: false, message: 'A message and valid recipient selection are required.' });
+  }
 
   let allPhones = [];
 
@@ -15,8 +23,11 @@ exports.sendManualSMS = async (req, res) => {
   } else if (recipientType === 'class' && targetClass) {
     const students = await Student.find({ class: targetClass, status: 'active' }).select('guardian');
     allPhones = [...new Set(students.map(s => s.guardian.phone).filter(Boolean))];
-  } else if (phones && phones.length) {
-    allPhones = phones;
+  } else if (recipientType === 'parent') {
+    allPhones = [...new Set(phones.filter(phone => typeof phone === 'string' && phone.trim()))];
+  }
+  if (allPhones.length === 0) {
+    return res.status(400).json({ success: false, message: 'No valid phone numbers were found for the selected recipients.' });
   }
 
   let sent = 0, failed = 0;
@@ -27,6 +38,7 @@ exports.sendManualSMS = async (req, res) => {
       const result = await sendSMS(phone, message);
       logs.push({
         recipientType, recipientPhone: phone,
+        targetClass: recipientType === 'class' ? targetClass : undefined,
         message, smsType: 'manual',
         status: result.success ? 'sent' : 'failed',
         errorMessage: result.error,
@@ -35,7 +47,16 @@ exports.sendManualSMS = async (req, res) => {
       if (result.success) sent++; else failed++;
     } catch (err) {
       failed++;
-      logs.push({ recipientType, recipientPhone: phone, message, smsType: 'manual', status: 'failed', errorMessage: err.message, sentBy: req.user.id });
+      logs.push({
+        recipientType,
+        recipientPhone: phone,
+        targetClass: recipientType === 'class' ? targetClass : undefined,
+        message,
+        smsType: 'manual',
+        status: 'failed',
+        errorMessage: err.message,
+        sentBy: req.user.id,
+      });
     }
   }
 
