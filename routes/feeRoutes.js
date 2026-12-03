@@ -22,12 +22,12 @@ const { protect, authorize } = require('../middleware/auth');
 router.use(protect);
 
 router.get('/stats',ctrl.getFeeStats);
-router.post('/send-reminders',authorize('admin'),ctrl.sendFeeReminders);
+router.post('/send-reminders',authorize('admin','teacher'),ctrl.sendFeeReminders);
 router.get('/',ctrl.getFees);
-router.post('/',authorize('admin'),ctrl.createFee);
-router.put('/:id',authorize('admin'),ctrl.updateFee);
+router.post('/',authorize('admin','teacher'),ctrl.createFee);
+router.put('/:id',authorize('admin','teacher'),ctrl.updateFee);
 router.get('/:id',ctrl.getFee);
-router.post('/:id/pay',ctrl.recordPayment);
-router.delete('/:id',authorize('admin'),ctrl.deleteFee);
+router.post('/:id/pay',authorize('admin','teacher'),ctrl.recordPayment);
+router.delete('/:id',authorize('admin','teacher'),ctrl.deleteFee);
 
 module.exports = router;

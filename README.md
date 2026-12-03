@@ -186,10 +186,14 @@ Server runs at: **http://localhost:5000**
 |--------|----------|-------------|
 | GET  | `/api/v1/fees` | List fee records |
 | POST | `/api/v1/fees` | Create fee record |
+| PUT  | `/api/v1/fees/:id` | Update fee record |
 | GET  | `/api/v1/fees/:id` | Get fee details |
 | POST | `/api/v1/fees/:id/pay` | Record a payment |
+| DELETE | `/api/v1/fees/:id` | Delete an unpaid fee record |
 | GET  | `/api/v1/fees/stats` | Fee statistics |
 | POST | `/api/v1/fees/send-reminders` | Bulk SMS reminders |
+
+Both `admin` and `teacher` roles can manage fee records and payments.
 
 ### SMS
 | Method | Endpoint | Description |
@@ -243,7 +247,7 @@ Authorization: Bearer <your_jwt_token>
 
 **Roles:**
 - `admin` — Full access to all endpoints
-- `teacher` — Read access + mark attendance for own classes
+- `teacher` — Read access, mark attendance for own classes, and full fee management
 
 ---
 
