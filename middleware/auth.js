@@ -24,6 +24,7 @@ exports.protect = async (req,res,next)=>{
     return res.status(401).json({success:false,message:'Invalid or expired token.'});
   }
 };
+
 exports.authorize = (...roles)=>{
   return (req,res,next)=>{
     if (!roles.includes(req.user.role)){

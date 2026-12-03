@@ -4,7 +4,9 @@ const Class   = require('../models/Class');
 const SmsLog  = require('../models/SmsLog');
 
 const { sendSMS } = require('../utils/smsService');
-const FEE_TYPES = Fee.schema.path('feeType').enumValues;
+const { generateReceiptNo } = require('../utils/helpers');
+
+const validFeeType = (value) => typeof value === 'string' && value.trim().length > 0 && value.trim().length <= 80;
 
 exports.getFees = async (req,res)=>{
   try {                                         
@@ -53,7 +55,7 @@ exports.createFee = async (req,res)=>{
       typeof student !== 'string' || !student.trim() ||
       typeof className !== 'string' || !className.trim() ||
       typeof session !== 'string' || !session.trim() ||
-      (feeType !== undefined && !FEE_TYPES.includes(feeType)) ||
+      (feeType !== undefined && !validFeeType(feeType)) ||
       !dueDate || Number.isNaN(new Date(dueDate).getTime())
     ) {
       return res.status(400).json({ success: false, message: 'Invalid fee record details.' });
@@ -126,6 +128,7 @@ exports.createFee = async (req,res)=>{
         ? [{
             amount: paid,
             method: 'cash',
+            receiptNo: generateReceiptNo(),
             remarks: 'Initial payment at fee creation',
             ...(req.user?._id ? { collectedBy: req.user._id } : {}),
           }]
@@ -158,7 +161,7 @@ exports.recordPayment = async (req,res)=>{
         message: `Payment exceeds the balance due of ₹${fee.balanceDue}.`,
       });
     }
-    const payment = { amount, method, receiptNo, remarks };
+    const payment = { amount, method, receiptNo: receiptNo || generateReceiptNo(), remarks };
     const collectorId = req.user?._id || req.user?.id;
     if (collectorId) payment.collectedBy = collectorId;
     fee.payments.push(payment);
@@ -198,7 +201,7 @@ exports.sendFeeReminders = async (req,res)=>{
       .populate('student','name rollNumber guardian');
     let sent = 0, failed = 0;
     for (const fee of fees){
-      const msg = `Dear Parent, fee of ₹${fee.totalAmount - fee.paidAmount} is ${fee.status} for ${fee.student.name}. Due date: ${new Date(fee.dueDate).toLocaleDateString('en-IN')}. Please pay at the earliest.`;
+      const msg = `Dear Parent, fee of ₹${fee.balanceDue} is ${fee.status} for ${fee.student.name}. Due date: ${new Date(fee.dueDate).toLocaleDateString('en-IN')}. Please pay at the earliest.`;
       try {
         const result = await sendSMS(fee.student.guardian.phone,msg);
         await SmsLog.create({
@@ -250,7 +253,7 @@ exports.updateFee = async (req, res) => {
       typeof student !== 'string' || !student.trim() ||
       typeof className !== 'string' || !className.trim() ||
       typeof session !== 'string' || !session.trim() ||
-      typeof feeType !== 'string' || !FEE_TYPES.includes(feeType) ||
+      !validFeeType(feeType) ||
       !Number.isFinite(amount) || amount <= 0 ||
       !Number.isFinite(discount) || discount < 0 ||
       !Number.isFinite(fine) || fine < 0 ||
@@ -279,6 +282,26 @@ exports.updateFee = async (req, res) => {
     await fee.populate('student', 'name rollNumber guardian');
     await fee.populate('class', 'name section');
     res.json({ success: true, data: fee });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.getPaymentHistory = async (req, res) => {
+  try {
+    const fees = await Fee.find({ 'payments.0': { $exists: true } })
+      .populate('student', 'name rollNumber')
+      .populate('class', 'name section')
+      .sort({ updatedAt: -1 });
+    const payments = fees.flatMap((fee) => fee.payments.map((payment) => ({
+      ...payment.toObject(),
+      feeId: fee._id,
+      feeType: fee.feeType,
+      session: fee.session,
+      student: fee.student,
+      class: fee.class,
+    }))).sort((a, b) => new Date(b.paidOn).getTime() - new Date(a.paidOn).getTime());
+    res.json({ success: true, count: payments.length, data: payments });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

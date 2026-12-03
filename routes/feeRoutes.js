@@ -23,6 +23,7 @@ router.use(protect);
 
 router.get('/stats',ctrl.getFeeStats);
 router.post('/send-reminders',authorize('admin','teacher'),ctrl.sendFeeReminders);
+router.get('/history',ctrl.getPaymentHistory);
 router.get('/',ctrl.getFees);
 router.post('/',authorize('admin','teacher'),ctrl.createFee);
 router.put('/:id',authorize('admin','teacher'),ctrl.updateFee);

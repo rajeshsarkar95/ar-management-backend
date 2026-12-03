@@ -27,6 +27,9 @@ school-backend/
 │   ├── Exam.js                  # Exam schedules
 │   ├── Result.js                # Student exam results
 │   ├── Fee.js                   # Fee records & payments
+│   ├── FeeStructure.js          # Class/session fee schedules
+│   ├── FeeCategory.js           # Custom fee categories
+│   ├── FinanceTransaction.js    # Income and expense ledger
 │   ├── Notice.js                # School notices
 │   ├── SmsLog.js                # SMS delivery logs
 │   ├── Timetable.js             # Weekly timetables
@@ -44,6 +47,8 @@ school-backend/
 │   ├── examController.js        # Exam scheduling
 │   ├── resultController.js      # Results entry & reports
 │   ├── feeController.js         # Fee tracking & payments
+│   ├── feeSetupController.js    # Fee structures, billing, categories
+│   ├── financeController.js     # Income and expense ledger
 │   ├── noticeController.js      # Notices + SMS broadcast
 │   ├── smsController.js         # Manual SMS & logs
 │   └── otherControllers.js      # Timetable, Library, Transport
@@ -59,6 +64,8 @@ school-backend/
 │   ├── examRoutes.js
 │   ├── resultRoutes.js
 │   ├── feeRoutes.js
+│   ├── feeSetupRoutes.js
+│   ├── financeRoutes.js
 │   ├── noticeRoutes.js
 │   ├── smsRoutes.js
 │   ├── timetableRoutes.js
@@ -189,11 +196,33 @@ Server runs at: **http://localhost:5000**
 | PUT  | `/api/v1/fees/:id` | Update fee record |
 | GET  | `/api/v1/fees/:id` | Get fee details |
 | POST | `/api/v1/fees/:id/pay` | Record a payment |
+| GET  | `/api/v1/fees/history` | List payments with student, class, and receipt details |
 | DELETE | `/api/v1/fees/:id` | Delete an unpaid fee record |
 | GET  | `/api/v1/fees/stats` | Fee statistics |
 | POST | `/api/v1/fees/send-reminders` | Bulk SMS reminders |
 
+### Fee structures and categories
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/fee-management/structures` | List class/session fee structures |
+| POST | `/api/v1/fee-management/structures` | Create a monthly, annual, or one-time structure |
+| PUT | `/api/v1/fee-management/structures/:id` | Update a structure |
+| DELETE | `/api/v1/fee-management/structures/:id` | Delete a structure without changing existing fee records |
+| POST | `/api/v1/fee-management/structures/:id/generate` | Generate the selected period's class fee records; existing records are skipped |
+| GET | `/api/v1/fee-management/categories` | List standard and custom fee categories |
+| POST | `/api/v1/fee-management/categories` | Add a custom category |
+| DELETE | `/api/v1/fee-management/categories/:id` | Delete an unused custom category |
+
+### Income and expenses
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/finance` | List income and expense entries |
+| POST | `/api/v1/finance` | Record an income or expense |
+| PUT | `/api/v1/finance/:id` | Update an entry |
+| DELETE | `/api/v1/finance/:id` | Delete an entry |
+
 Both `admin` and `teacher` roles can manage fee records and payments.
+Fee payment methods can be recorded as online/UPI, but this API does not process or verify gateway payments.
 
 ### SMS
 | Method | Endpoint | Description |

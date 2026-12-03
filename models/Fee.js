@@ -4,11 +4,7 @@ const feeSchema = new mongoose.Schema({
   student:{type:mongoose.Schema.Types.ObjectId,ref:'Student',required:true},
   class:{type:mongoose.Schema.Types.ObjectId,ref:'Class',required:true},
   session:{type:String,default:'2024-25'},
-  feeType:{
-    type:String,
-    enum: ['tuition','transport','hostel','library','sports','exam','annual','other'],
-    default: 'tuition',
-  },
+  feeType:{type:String,required:true,trim:true,lowercase:true,maxLength:80,default:'tuition'},
   description:{type:String},
   totalAmount:{type:Number,required:true},
   paidAmount:{type:Number,default:0},
