@@ -35,8 +35,8 @@ exports.authorize = (...roles)=>{
     next();
   };
 };
-exports.adminOnly = [
+
+exports.adminOrTeacher = [
   exports.protect,
-  exports.authorize('admin'),
-  exports.protect("teacher")
-]
+  exports.authorize('admin', 'teacher'),
+];
