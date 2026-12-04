@@ -24,12 +24,13 @@ exports.protect = async (req,res,next)=>{
     return res.status(401).json({success:false,message:'Invalid or expired token.'});
   }
 };
-exports.authorize = (...roles)=>{
-  return (req,res,next)=>{
-    if (!roles.includes(req.user.role)){
+
+exports.authorize = (...roles) => {
+  return (req, res, next) => {
+    if (!roles.includes(req.user.role)) {
       return res.status(403).json({
-        success:false,
-        message:`Role '${req.user.role}'is not authorized to access this route.`,
+        success: false,
+        message: `Role '${req.user.role}' is not authorized for ${req.method} ${req.originalUrl}. Allowed: ${roles.join(', ')}`,
       });
     }
     next();
