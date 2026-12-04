@@ -39,8 +39,8 @@ router.patch('/:id/transfer', authorize('admin','teacher'), ctrl.transferStudent
 router.put('/records/:recordId', authorize('admin','teacher'), ctrl.updateStudentRecord);
 router.delete('/records/:recordId', authorize('admin','teacher'), ctrl.deleteStudentRecord);
 router.get('/:id', ctrl.getStudent);
-router.put('/:id', authorize('admin'), ctrl.updateStudent);
-router.delete('/:id', authorize('admin'), ctrl.deleteStudent);
+router.put('/:id', authorize('admin','teacher'), ctrl.updateStudent);
+router.delete('/:id', authorize('admin','teacher'), ctrl.deleteStudent);
 
 module.exports = router;
 
