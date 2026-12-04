@@ -23,9 +23,9 @@ const { protect, authorize } = require('../middleware/auth');
 
 router.use(protect);
 
-router.post('/', authorize('admin'), ctrl.createTeacher);
-router.put('/:id', authorize('admin'), ctrl.updateTeacher);
-router.delete('/:id', authorize('admin'), ctrl.deleteTeacher);
+router.post('/', authorize('admin','teacher'), ctrl.createTeacher);
+router.put('/:id', authorize('admin','teacher'), ctrl.updateTeacher);
+router.delete('/:id', authorize('admin','teacher'), ctrl.deleteTeacher);
 router.get('/stats', ctrl.getStats);
 router.get('/', ctrl.getTeachers);
 router.get('/:id', ctrl.getTeacher);

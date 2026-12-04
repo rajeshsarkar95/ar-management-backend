@@ -7,6 +7,6 @@ router.use(protect);
 
 router.get('/stats',ctrl.getSmsStats);
 router.get('/logs',ctrl.getSmsLogs);
-router.post('/send',authorize('admin'), ctrl.sendManualSMS);
+router.post('/send',authorize('admin','teacher'), ctrl.sendManualSMS);
 
 module.exports = router;

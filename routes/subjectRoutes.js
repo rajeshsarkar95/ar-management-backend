@@ -20,8 +20,8 @@ const { protect, authorize } = require('../middleware/auth');
 
 router.use(protect);
 router.get('/', ctrl.getSubjects);
-router.post('/', authorize('admin'), ctrl.createSubject);
+router.post('/', authorize('admin','teacher'), ctrl.createSubject);
 router.get('/:id', ctrl.getSubject);
-router.put('/:id', authorize('admin'), ctrl.updateSubject);
-router.delete('/:id', authorize('admin'), ctrl.deleteSubject);
+router.put('/:id', authorize('admin','teacher'), ctrl.updateSubject);
+router.delete('/:id', authorize('admin','teacher'), ctrl.deleteSubject);
 module.exports = router;

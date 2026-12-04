@@ -24,10 +24,10 @@ const { protect, authorize } = require('../middleware/auth');
 
 router.use(protect);
 router.get('/', getBooks);
-router.post('/', authorize('admin'), createBook);
+router.post('/', authorize('admin','teacher'), createBook);
 router.get('/:id', getBook);
-router.put('/:id', authorize('admin'), updateBook);
-router.delete('/:id', authorize('admin'), deleteBook);
+router.put('/:id', authorize('admin','teacher'), updateBook);
+router.delete('/:id', authorize('admin','teacher'), deleteBook);
 router.post('/:id/issue', issueBook);
 router.post('/:id/return', returnBook);
 
